@@ -1,0 +1,2073 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>راتبي برو | Salary Manager Pro</title>
+
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="راتبي برو">
+    <link id="pwa-manifest-link" rel="manifest" href="">
+    <link id="apple-touch-icon-link" rel="apple-touch-icon" href="">
+
+    <!-- Google Fonts: Cairo & Tajawal -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Google Identity Services (OAuth2 for Google Drive) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#1e293b',
+                            900: '#0f172a',
+                            950: '#020617',
+                        },
+                        emerald: {
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Tajawal', 'Cairo', sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Hide scrollbars for horizontal menus */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Print Styles for Official Payslip */
+        @media print {
+            body * { visibility: hidden; }
+            #printable-payslip, #printable-payslip * { visibility: visible; }
+            #printable-payslip {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: #ffffff !important;
+                color: #0f172a !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 15px !important;
+            }
+            .no-print { display: none !important; }
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up { animation: slideUp 0.25s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-navy-950 dark:text-slate-100 min-h-screen flex flex-col pb-20 lg:pb-0 transition-colors duration-300">
+
+    <!-- ==================== TOP HEADER ==================== -->
+    <header class="bg-navy-900 text-white sticky top-0 z-40 shadow-lg border-b border-slate-800 no-print">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between py-2.5 gap-2">
+
+                <!-- Brand & Live Hijri/Gregorian Date -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-md shrink-0">
+                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">راتبي برو</h1>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">PRO</span>
+                        </div>
+                        <div id="header-live-dates" class="text-[11px] text-slate-300 flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <!-- Populated by JS with Hijri & Gregorian -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Controls: Calendar Priority, Install App, Drive Status, Dark Mode -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <!-- Hijri/Gregorian Priority Toggle -->
+                    <button onclick="toggleCalendarPriority()" id="cal-priority-btn" title="تبديل أولوية التقويم (هجري / ميلادي)" class="px-2.5 py-1.5 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-emerald-300 flex items-center gap-1 transition">
+                        <i data-lucide="moon-star" class="w-3.5 h-3.5"></i>
+                        <span id="cal-priority-label">هجري أولاً</span>
+                    </button>
+
+                    <!-- Install App Button (PWA) -->
+                    <button onclick="openInstallModal()" id="header-install-btn" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">تثبيت التطبيق</span>
+                        <span class="sm:hidden">تثبيت</span>
+                    </button>
+
+                    <!-- Google Drive Quick Status -->
+                    <button onclick="switchTab('backup')" id="drive-header-badge" title="حالة المزامنة مع Google Drive" class="p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition">
+                        <span id="drive-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                        <span id="drive-header-text" class="hidden md:inline text-slate-300">Drive غير متصل</span>
+                    </button>
+
+                    <!-- Theme Toggle -->
+                    <button id="theme-toggle" title="تبديل الوضع الليلي/النهاري" class="p-2 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                        <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-emerald-300"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sub-bar: Month, Year & Currency Selector -->
+            <div class="flex flex-wrap items-center justify-between gap-2 py-2 border-t border-slate-800/80 text-xs">
+                <div class="flex items-center gap-2 bg-navy-800/90 px-2.5 py-1.5 rounded-xl border border-slate-700/80">
+                    <i data-lucide="calendar-days" class="w-4 h-4 text-emerald-400"></i>
+                    <select id="month-selector" class="bg-transparent font-bold text-white focus:outline-none cursor-pointer">
+                        <option value="01" class="text-slate-900">01 - يناير</option>
+                        <option value="02" class="text-slate-900">02 - فبراير</option>
+                        <option value="03" class="text-slate-900">03 - مارس</option>
+                        <option value="04" class="text-slate-900">04 - أبريل</option>
+                        <option value="05" class="text-slate-900">05 - مايو</option>
+                        <option value="06" class="text-slate-900">06 - يونيو</option>
+                        <option value="07" class="text-slate-900">07 - يوليو</option>
+                        <option value="08" class="text-slate-900">08 - أغسطس</option>
+                        <option value="09" class="text-slate-900">09 - سبتمبر</option>
+                        <option value="10" class="text-slate-900">10 - أكتوبر</option>
+                        <option value="11" class="text-slate-900">11 - نوفمبر</option>
+                        <option value="12" class="text-slate-900">12 - ديسمبر</option>
+                    </select>
+                    <select id="year-selector" class="bg-transparent font-bold text-white focus:outline-none cursor-pointer border-r border-slate-600 pr-2">
+                        <option value="2025" class="text-slate-900">2025</option>
+                        <option value="2026" class="text-slate-900" selected>2026</option>
+                        <option value="2027" class="text-slate-900">2027</option>
+                        <option value="2028" class="text-slate-900">2028</option>
+                    </select>
+                    <span id="selected-month-hijri-badge" class="hidden sm:inline-block text-[11px] text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded-lg border border-emerald-800/50">
+                        <!-- Hijri equivalent of selected month -->
+                    </span>
+                </div>
+
+                <!-- Currency Selector -->
+                <div class="flex items-center gap-1.5 bg-navy-800/90 px-2.5 py-1.5 rounded-xl border border-slate-700/80">
+                    <span class="text-slate-400">العملة:</span>
+                    <select id="currency-selector" class="bg-transparent font-bold text-emerald-400 focus:outline-none cursor-pointer">
+                        <option value="SAR" class="text-slate-900">SAR (ر.س)</option>
+                        <option value="USD" class="text-slate-900">USD ($)</option>
+                        <option value="YER" class="text-slate-900">YER (ر.ي)</option>
+                        <option value="EGP" class="text-slate-900">EGP (ج.م)</option>
+                        <option value="AED" class="text-slate-900">AED (د.إ)</option>
+                        <option value="KWD" class="text-slate-900">KWD (د.ك)</option>
+                        <option value="QAR" class="text-slate-900">QAR (ر.ق)</option>
+                        <option value="OMR" class="text-slate-900">OMR (ر.ع)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== DESKTOP SIDEBAR + MAIN LAYOUT ==================== -->
+    <div class="flex-grow max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-6 px-3 sm:px-6 lg:px-8 py-5">
+
+        <!-- Desktop Sidebar Navigation (Hidden on Mobile) -->
+        <aside class="hidden lg:block w-64 shrink-0 no-print">
+            <div class="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm sticky top-32 space-y-1.5">
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold bg-emerald-600 text-white shadow-sm transition">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    لوحة التحليل والملخص
+                </button>
+                <button onclick="switchTab('salary')" data-tab="salary" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 transition">
+                    <i data-lucide="banknote" class="w-4 h-4"></i>
+                    الراتب والبدلات
+                </button>
+                <button onclick="switchTab('advances')" data-tab="advances" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 transition">
+                    <i data-lucide="hand-coins" class="w-4 h-4"></i>
+                    السحبيات والسلف
+                </button>
+                <button onclick="switchTab('deductions')" data-tab="deductions" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 transition">
+                    <i data-lucide="user-minus" class="w-4 h-4"></i>
+                    الغياب والتأخير
+                </button>
+                <button onclick="switchTab('payslip')" data-tab="payslip" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 transition">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    كشف الراتب (Payslip)
+                </button>
+                <button onclick="switchTab('backup')" data-tab="backup" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 transition">
+                    <i data-lucide="cloud-cog" class="w-4 h-4"></i>
+                    Google Drive والنسخ
+                </button>
+
+                <!-- Quick Demo & Reset Box -->
+                <div class="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 space-y-2 px-1">
+                    <button onclick="loadDemoData()" class="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-navy-800 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 text-slate-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500"></i>
+                        تعبئة بيانات تجريبية
+                    </button>
+                    <button onclick="openClearConfirmModal()" class="w-full py-2 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        تصفير بيانات الشهر
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-grow min-w-0 space-y-6">
+
+            <!-- ==================== 1. DASHBOARD TAB ==================== -->
+            <section id="tab-dashboard" class="tab-content space-y-5 animate-slide-up">
+
+                <!-- Hero Banner -->
+                <div class="bg-gradient-to-l from-navy-900 via-navy-800 to-emerald-950 rounded-2xl p-5 sm:p-6 text-white shadow-lg border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2 text-emerald-300 text-xs font-bold mb-1">
+                            <i data-lucide="badge-check" class="w-4 h-4"></i>
+                            <span id="dash-emp-role">إدارة المستحقات المالية</span>
+                        </div>
+                        <h2 class="text-xl sm:text-2xl font-extrabold" id="dash-emp-name">مرحباً بك في راتبي برو</h2>
+                        <p class="text-xs sm:text-sm text-slate-300 mt-1" id="dash-period-full">
+                            <!-- Dual Hijri & Gregorian period -->
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+                        <button onclick="loadDemoData()" class="flex-1 sm:flex-initial px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            بيانات تجريبية
+                        </button>
+                        <button onclick="openClearConfirmModal()" class="flex-1 sm:flex-initial px-3.5 py-2 bg-white/10 hover:bg-rose-600/80 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition border border-white/15">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            تصفير الشهر
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5 KPI Summary Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                    <!-- Base Salary -->
+                    <div class="bg-white dark:bg-navy-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">الراتب الأساسي</span>
+                            <div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-navy-800 text-navy-900 dark:text-slate-200 flex items-center justify-center">
+                                <i data-lucide="briefcase" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white" id="kpi-base">0.00</div>
+                        <div class="text-[11px] text-slate-400 mt-1">اليوم: <span id="kpi-daily" class="font-bold text-slate-600 dark:text-slate-300">0</span></div>
+                    </div>
+
+                    <!-- Allowances -->
+                    <div class="bg-white dark:bg-navy-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">البدلات والإضافي</span>
+                            <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <i data-lucide="trending-up" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400" id="kpi-allowances">+0.00</div>
+                        <div class="text-[11px] text-slate-400 mt-1"><span id="kpi-allowances-count">0</span> بنود إضافية</div>
+                    </div>
+
+                    <!-- Advances -->
+                    <div class="bg-white dark:bg-navy-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">السحبيات (السلف)</span>
+                            <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                                <i data-lucide="hand-coins" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-amber-600 dark:text-amber-400" id="kpi-advances">-0.00</div>
+                        <div class="text-[11px] text-slate-400 mt-1"><span id="kpi-advances-count">0</span> عمليات سحب</div>
+                    </div>
+
+                    <!-- Deductions -->
+                    <div class="bg-white dark:bg-navy-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">الغياب والخصومات</span>
+                            <div class="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                                <i data-lucide="user-x" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold text-rose-600 dark:text-rose-400" id="kpi-deductions">-0.00</div>
+                        <div class="text-[11px] text-slate-400 mt-1"><span id="kpi-deductions-count">0</span> سجلات خصم</div>
+                    </div>
+
+                    <!-- Net Salary -->
+                    <div class="col-span-2 lg:col-span-1 bg-gradient-to-br from-emerald-600 to-teal-800 p-4 rounded-2xl text-white shadow-md">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-emerald-100">صافي الراتب المتبقي</span>
+                            <div class="w-8 h-8 rounded-xl bg-white/15 text-white flex items-center justify-center">
+                                <i data-lucide="wallet-cards" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-white" id="kpi-net">0.00</div>
+                        <div class="text-[11px] text-emerald-100 mt-1" id="kpi-net-note">المستحق للصرف</div>
+                    </div>
+                </div>
+
+                <!-- Chart & Recent Activity -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Doughnut Chart -->
+                    <div class="lg:col-span-5 bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-base font-bold">التحليل البياني للراتب</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">توزيع صافي الراتب مقابل السحبيات والخصومات</p>
+                        </div>
+                        <div class="relative h-56 w-full flex items-center justify-center">
+                            <canvas id="salaryChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity -->
+                    <div class="lg:col-span-7 bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold">أحدث الحركات المالية</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">مؤرخة بالتقويمين الهجري والميلادي</p>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <button onclick="switchTab('advances')" class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-xs font-bold hover:opacity-80 transition">
+                                    + سحبية
+                                </button>
+                                <button onclick="switchTab('deductions')" class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-xs font-bold hover:opacity-80 transition">
+                                    + غياب/خصم
+                                </button>
+                            </div>
+                        </div>
+                        <div id="recent-activity-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                            <!-- Dynamic Items -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 2. SALARY & ALLOWANCES TAB ==================== -->
+            <section id="tab-salary" class="tab-content hidden space-y-5 animate-slide-up">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    
+                    <!-- Base Salary Settings -->
+                    <div class="lg:col-span-5 bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 h-fit">
+                        <div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                            <i data-lucide="sliders-horizontal" class="w-5 h-5 text-emerald-600"></i>
+                            <h3 class="text-base font-bold">إعدادات الراتب الأساسي وساعات العمل</h3>
+                        </div>
+
+                        <form id="salary-settings-form" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">اسم الموظف</label>
+                                <input type="text" id="input-emp-name" placeholder="مثال: عبدالله محمد القحطاني" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">المسمى الوظيفي</label>
+                                <input type="text" id="input-emp-role" placeholder="مثال: مهندس برمجيات / محاسب" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">الراتب الأساسي الشهري</label>
+                                <input type="number" step="0.01" min="0" id="input-base-salary" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-base font-extrabold text-emerald-600 dark:text-emerald-400 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">أيام العمل الشهرية</label>
+                                    <input type="number" min="1" max="31" id="input-work-days" value="30" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">ساعات العمل اليومية</label>
+                                    <input type="number" min="1" max="24" step="0.5" id="input-work-hours" value="8" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <!-- Live Daily/Hourly Calculation -->
+                            <div class="bg-emerald-50 dark:bg-emerald-950/40 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 grid grid-cols-2 text-center">
+                                <div>
+                                    <span class="text-[11px] text-slate-500 dark:text-slate-400 block">أجر اليوم</span>
+                                    <span id="calc-daily-rate" class="text-sm font-extrabold text-emerald-700 dark:text-emerald-400">0.00</span>
+                                </div>
+                                <div class="border-r border-emerald-200 dark:border-emerald-800/60">
+                                    <span class="text-[11px] text-slate-500 dark:text-slate-400 block">أجر الساعة</span>
+                                    <span id="calc-hourly-rate" class="text-sm font-extrabold text-emerald-700 dark:text-emerald-400">0.00</span>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                حفظ إعدادات الراتب
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Allowances & Overtime -->
+                    <div class="lg:col-span-7 bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="plus-circle" class="w-5 h-5 text-emerald-600"></i>
+                                <h3 class="text-base font-bold">البدلات والعمل الإضافي (Overtime)</h3>
+                            </div>
+                            <span id="allowances-total-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                الإجمالي: 0.00
+                            </span>
+                        </div>
+
+                        <form id="allowance-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-50 dark:bg-navy-800/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <div class="sm:col-span-4">
+                                <label class="block text-[11px] font-bold mb-1">البند</label>
+                                <select id="allowance-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 text-xs font-bold">
+                                    <option value="بدل سكن">بدل سكن</option>
+                                    <option value="بدل مواصلات">بدل مواصلات</option>
+                                    <option value="عمل إضافي (Overtime)">عمل إضافي (Overtime)</option>
+                                    <option value="مكافأة / حافز">مكافأة / حافز</option>
+                                    <option value="بدل اتصالات / إعاشة">بدل اتصالات / إعاشة</option>
+                                    <option value="إضافة أخرى">إضافة أخرى</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label class="block text-[11px] font-bold mb-1">طريقة الحساب</label>
+                                <select id="allowance-mode" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 text-xs font-bold">
+                                    <option value="fixed">مبلغ ثابت</option>
+                                    <option value="overtime_hours">ساعات إضافية (×1.5)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label class="block text-[11px] font-bold mb-1" id="allowance-val-label">المبلغ</label>
+                                <input type="number" step="0.01" min="0.1" id="allowance-val" required placeholder="0.00" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-navy-900 text-xs font-extrabold">
+                            </div>
+                            <div class="sm:col-span-9">
+                                <input type="text" id="allowance-note" placeholder="ملاحظة اختيارية..." class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-navy-900 text-xs">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <button type="submit" class="w-full h-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 transition">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                    إضافة
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs sm:text-sm text-right">
+                                <thead class="bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300 text-xs">
+                                    <tr>
+                                        <th class="p-3 rounded-r-xl">البند</th>
+                                        <th class="p-3">التفاصيل</th>
+                                        <th class="p-3">القيمة</th>
+                                        <th class="p-3 rounded-l-xl text-center">حذف</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="allowances-table-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 3. ADVANCES / WITHDRAWALS TAB ==================== -->
+            <section id="tab-advances" class="tab-content hidden space-y-5 animate-slide-up">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    
+                    <!-- Add/Edit Advance Form -->
+                    <div class="lg:col-span-4 bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm h-fit">
+                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="hand-coins" class="w-5 h-5 text-amber-500"></i>
+                                <h3 class="text-base font-bold" id="advance-form-title">تسجيل سحبية / سلفة</h3>
+                            </div>
+                            <button type="button" id="cancel-edit-advance" onclick="resetAdvanceForm()" class="hidden text-xs text-rose-500 font-bold hover:underline">إلغاء</button>
+                        </div>
+
+                        <form id="advance-form" class="space-y-3.5">
+                            <input type="hidden" id="advance-edit-id" value="">
+
+                            <div>
+                                <label class="block text-xs font-bold mb-1">مبلغ السحبية</label>
+                                <input type="number" step="0.01" min="0.1" id="advance-amount" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-base font-extrabold text-amber-600 dark:text-amber-400 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold mb-1">التاريخ (ميلادي)</label>
+                                <input type="date" id="advance-date" oninput="updateDateInputHijriPreview('advance-date', 'advance-hijri-preview')" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                <div id="advance-hijri-preview" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                                    <!-- Instant Hijri date preview -->
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold mb-1">طريقة الاستلام</label>
+                                <select id="advance-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm">
+                                    <option value="نقدي (كاش)">نقدي (كاش)</option>
+                                    <option value="تحويل بنكي">تحويل بنكي</option>
+                                    <option value="محفظة إلكترونية">محفظة إلكترونية</option>
+                                    <option value="عهدة / مشتريات">عهدة / مشتريات</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold mb-1">البيان / الملاحظات</label>
+                                <input type="text" id="advance-reason" required placeholder="مثال: سلفة منتصف الشهر..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm">
+                            </div>
+
+                            <button type="submit" id="advance-submit-btn" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                                حفظ السحبية
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Advances List -->
+                    <div class="lg:col-span-8 bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold">سجل السحبيات والدفعات المقدمة</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">مع عرض التاريخ الهجري والميلادي لكل سحبية</p>
+                            </div>
+                            <span id="advances-total-badge" class="px-3 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-xs font-extrabold">
+                                الإجمالي: 0.00
+                            </span>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs sm:text-sm text-right">
+                                <thead class="bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300 text-xs">
+                                    <tr>
+                                        <th class="p-3 rounded-r-xl">التاريخ (هجري / ميلادي)</th>
+                                        <th class="p-3">البيان</th>
+                                        <th class="p-3">الطريقة</th>
+                                        <th class="p-3">المبلغ</th>
+                                        <th class="p-3 rounded-l-xl text-center">إجراءات</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="advances-table-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 4. ABSENCE & DEDUCTIONS TAB ==================== -->
+            <section id="tab-deductions" class="tab-content hidden space-y-5 animate-slide-up">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    
+                    <!-- Add Deduction Form -->
+                    <div class="lg:col-span-4 bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm h-fit">
+                        <div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
+                            <i data-lucide="user-minus" class="w-5 h-5 text-rose-600"></i>
+                            <h3 class="text-base font-bold">تسجيل غياب أو تأخير أو جزاء</h3>
+                        </div>
+
+                        <form id="deduction-form" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-bold mb-1">نوع الخصم</label>
+                                <select id="deduction-type" onchange="updateDeductionUI()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm font-bold">
+                                    <option value="absence_unexcused">غياب بدون عذر (أيام)</option>
+                                    <option value="absence_excused">غياب بعذر / إجازة غير مدفوعة</option>
+                                    <option value="late_hours">تأخير عن الدوام (ساعات)</option>
+                                    <option value="penalty">جزاء إداري / خصم مبلغ ثابت</option>
+                                </select>
+                            </div>
+
+                            <div id="deduction-mult-box">
+                                <label class="block text-xs font-bold mb-1">معامل الخصم</label>
+                                <select id="deduction-mult" onchange="previewDeductionCalc()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm">
+                                    <option value="1">يوم بيوم (1x)</option>
+                                    <option value="1.5">يوم ونصف (1.5x)</option>
+                                    <option value="2">يومين (2x)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold mb-1" id="deduction-qty-label">عدد أيام الغياب</label>
+                                <input type="number" step="0.25" min="0.25" id="deduction-qty" oninput="previewDeductionCalc()" required placeholder="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm font-bold">
+                            </div>
+
+                            <div class="bg-rose-50 dark:bg-rose-950/40 p-3 rounded-xl border border-rose-200 dark:border-rose-800/60 flex items-center justify-between">
+                                <span class="text-xs font-bold text-rose-700 dark:text-rose-300">قيمة الخصم المحسوبة:</span>
+                                <span id="deduction-calc-preview" class="text-sm font-extrabold text-rose-600 dark:text-rose-400">0.00</span>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold mb-1">التاريخ (ميلادي)</label>
+                                <input type="date" id="deduction-date" oninput="updateDateInputHijriPreview('deduction-date', 'deduction-hijri-preview')" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm">
+                                <div id="deduction-hijri-preview" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1"></div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold mb-1">السبب / ملاحظات</label>
+                                <input type="text" id="deduction-reason" placeholder="مثال: غياب يوم الإثنين، تأخير صباحي..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm">
+                            </div>
+
+                            <button type="submit" class="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                                <i data-lucide="minus-circle" class="w-4 h-4"></i>
+                                تسجيل الخصم
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Deductions List -->
+                    <div class="lg:col-span-8 bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold">سجل الغياب والتأخير والخصومات</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">جميع الاستقطاعات الإدارية والغيابات</p>
+                            </div>
+                            <span id="deductions-total-badge" class="px-3 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs font-extrabold">
+                                إجمالي الخصومات: 0.00
+                            </span>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs sm:text-sm text-right">
+                                <thead class="bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300 text-xs">
+                                    <tr>
+                                        <th class="p-3 rounded-r-xl">التاريخ (هجري / ميلادي)</th>
+                                        <th class="p-3">النوع</th>
+                                        <th class="p-3">المدة</th>
+                                        <th class="p-3">السبب</th>
+                                        <th class="p-3">المبلغ</th>
+                                        <th class="p-3 rounded-l-xl text-center">حذف</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="deductions-table-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 5. OFFICIAL PAYSLIP TAB ==================== -->
+            <section id="tab-payslip" class="tab-content hidden space-y-5 animate-slide-up">
+                
+                <!-- Action Bar -->
+                <div class="bg-white dark:bg-navy-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-check-2" class="w-5 h-5 text-emerald-600"></i>
+                        <span class="font-bold text-sm">مشاركة وطباعة كشف الراتب الرسمي</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="window.print()" class="px-3.5 py-2 bg-navy-900 dark:bg-emerald-600 hover:opacity-90 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            طباعة / PDF
+                        </button>
+                        <button onclick="exportPayslipCSV()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition">
+                            <i data-lucide="table" class="w-4 h-4"></i>
+                            تصدير Excel (CSV)
+                        </button>
+                        <button onclick="shareWhatsAppSummary()" class="px-3.5 py-2 bg-[#25D366] hover:opacity-90 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition">
+                            <i data-lucide="share-2" class="w-4 h-4"></i>
+                            نسخ / مشاركة واتساب
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Printable Payslip Card -->
+                <div id="printable-payslip" class="bg-white dark:bg-navy-900 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md max-w-4xl mx-auto space-y-6">
+                    
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-slate-200 dark:border-slate-700 pb-5 gap-4">
+                        <div>
+                            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">مفردات مرتب شهرية — نظام راتبي برو</span>
+                            <h2 class="text-2xl font-extrabold mt-1">كشف راتب ومستحقات مالية</h2>
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 font-bold" id="slip-period-dual">
+                                <!-- Dual Hijri & Gregorian Month -->
+                            </p>
+                        </div>
+                        <div class="bg-slate-50 dark:bg-navy-800 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-right sm:text-left">
+                            <div class="text-[11px] text-slate-400">اسم الموظف</div>
+                            <div class="font-extrabold text-base" id="slip-emp-name">غير محدد</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400" id="slip-emp-role">موظف</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 dark:bg-navy-800/60 p-3.5 rounded-xl text-center border border-slate-100 dark:border-slate-800 text-xs">
+                        <div>
+                            <span class="text-slate-400 block">أيام العمل</span>
+                            <span class="font-extrabold" id="slip-days">30 يوم</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block">ساعات العمل</span>
+                            <span class="font-extrabold" id="slip-hours">8 ساعات</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block">أجر اليوم</span>
+                            <span class="font-extrabold" id="slip-daily">0.00</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block">أجر الساعة</span>
+                            <span class="font-extrabold" id="slip-hourly">0.00</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <!-- Earnings -->
+                        <div class="border border-emerald-200 dark:border-emerald-800/60 rounded-xl overflow-hidden">
+                            <div class="bg-emerald-50 dark:bg-emerald-950/50 px-4 py-2.5 font-bold text-emerald-800 dark:text-emerald-300 text-xs flex justify-between">
+                                <span>المستحقات والبدلات (+)</span>
+                                <span>المبلغ</span>
+                            </div>
+                            <div class="p-4 space-y-2.5 text-xs" id="slip-earnings-list"></div>
+                            <div class="bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3 border-t border-emerald-200 dark:border-emerald-800/60 flex justify-between font-extrabold text-xs text-emerald-700 dark:text-emerald-400">
+                                <span>إجمالي المستحقات</span>
+                                <span id="slip-total-earnings">0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Deductions -->
+                        <div class="border border-rose-200 dark:border-rose-800/60 rounded-xl overflow-hidden">
+                            <div class="bg-rose-50 dark:bg-rose-950/50 px-4 py-2.5 font-bold text-rose-800 dark:text-rose-300 text-xs flex justify-between">
+                                <span>السحبيات والخصومات (-)</span>
+                                <span>المبلغ</span>
+                            </div>
+                            <div class="p-4 space-y-2.5 text-xs" id="slip-deductions-list"></div>
+                            <div class="bg-rose-50/70 dark:bg-rose-950/30 px-4 py-3 border-t border-rose-200 dark:border-rose-800/60 flex justify-between font-extrabold text-xs text-rose-700 dark:text-rose-400">
+                                <span>إجمالي الاستقطاعات</span>
+                                <span id="slip-total-deductions">0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-navy-900 text-white p-5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div>
+                            <span class="text-xs text-emerald-300 font-bold block">صافي الراتب المستحق للصرف</span>
+                            <span class="text-[11px] text-slate-400">بعد خصم كافة السحبيات والغيابات</span>
+                        </div>
+                        <div class="text-2xl sm:text-3xl font-extrabold text-emerald-400" id="slip-net-total">0.00</div>
+                    </div>
+
+                    <div class="pt-3 flex flex-wrap justify-between text-[11px] text-slate-400 border-t border-slate-100 dark:border-slate-800 gap-2">
+                        <span>تاريخ الإصدار: <span id="slip-issue-date"></span></span>
+                        <span>تطبيق راتبي برو — Salary Manager Pro</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 6. GOOGLE DRIVE & LOCAL BACKUP TAB ==================== -->
+            <section id="tab-backup" class="tab-content hidden space-y-5 animate-slide-up">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    
+                    <!-- Google Drive Cloud Sync Card -->
+                    <div class="bg-white dark:bg-navy-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                                    <i data-lucide="cloud" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-bold">المزامنة السحابية عبر Google Drive</h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">حفظ واستعادة ملف <code class="text-emerald-600 font-bold">ratibi_pro_backup.json</code> في حسابك</p>
+                                </div>
+                            </div>
+                            <span id="drive-card-status" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300">
+                                غير متصل
+                            </span>
+                        </div>
+
+                        <!-- OAuth Client ID Input -->
+                        <div class="space-y-2">
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">معرف عميل جوجل (Google OAuth Client ID):</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="google-client-id-input" dir="ltr" placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com" class="flex-grow px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-xs font-mono">
+                                <button onclick="saveGoogleClientId()" class="px-3.5 py-2 bg-navy-900 dark:bg-emerald-600 text-white text-xs font-bold rounded-xl whitespace-nowrap hover:opacity-90 transition">
+                                    حفظ
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Google Sign-in & Sync Actions -->
+                        <div class="bg-slate-50 dark:bg-navy-800/70 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
+                            <button onclick="signInWithGoogleDrive()" id="google-signin-btn" class="w-full py-2.5 px-4 bg-white dark:bg-navy-900 hover:bg-slate-50 text-slate-800 dark:text-white border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.01v3.14C3.05 21.23 7.24 24 12 24Z"/><path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.01C.37 7.45 0 8.88 0 10.36s.37 2.91 1.01 4.18l4.02-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.77 1.01 6.82l4.02 3.14c.98-2.94 3.73-5.21 6.97-5.21Z"/></svg>
+                                تسجيل الدخول عبر Google
+                            </button>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <button onclick="uploadBackupToDrive()" id="drive-upload-btn" disabled class="py-2.5 px-3 bg-emerald-600 disabled:opacity-40 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                                    <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                                    رفع النسخة إلى Drive
+                                </button>
+                                <button onclick="restoreBackupFromDrive()" id="drive-restore-btn" disabled class="py-2.5 px-3 bg-blue-600 disabled:opacity-40 hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                                    <i data-lucide="cloud-download" class="w-4 h-4"></i>
+                                    استعادة من Drive
+                                </button>
+                            </div>
+
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between pt-1">
+                                <span id="drive-last-sync">آخر مزامنة: لم تتم بعد</span>
+                                <span id="drive-file-id-info" class="font-mono text-[10px]"></span>
+                            </div>
+                        </div>
+
+                        <!-- Step-by-step Guide Accordion -->
+                        <div class="border border-slate-200 dark:border-slate-700 rounded-xl p-3.5">
+                            <button type="button" onclick="document.getElementById('drive-guide-content').classList.toggle('hidden')" class="w-full flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <span class="flex items-center gap-1.5">
+                                    <i data-lucide="help-circle" class="w-4 h-4 text-emerald-500"></i>
+                                    كيف تحصل على Google Client ID مجاناً في دقيقتين؟
+                                </span>
+                                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                            </button>
+                            <ol id="drive-guide-content" class="hidden mt-3 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300 list-decimal list-inside leading-relaxed border-t border-slate-100 dark:border-slate-800 pt-2.5">
+                                <li>افتح <b>Google Cloud Console</b> وأنشئ مشروعاً جديداً مجانياً.</li>
+                                <li>من القائمة الجانبية اختر <b>APIs & Services > Library</b> وفعّل مكتبة <b>Google Drive API</b>.</li>
+                                <li>انتقل إلى <b>OAuth consent screen</b> واختر <b>External</b> ثم أضف بريدك الإلكتروني في <b>Test users</b>.</li>
+                                <li>اذهب إلى <b>Credentials > Create Credentials > OAuth client ID</b> واختر <b>Web application</b>.</li>
+                                <li>أضف رابط موقعك في <b>Authorized JavaScript origins</b>، ثم انسخ الـ <b>Client ID</b> والصقه في الحقل أعلاه.</li>
+                            </ol>
+                        </div>
+                    </div>
+
+                    <!-- Local Backup & Sync Code Card -->
+                    <div class="bg-white dark:bg-navy-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                        <div class="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <i data-lucide="hard-drive" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-bold">النسخ الاحتياطي المحلي ورمز النقل السريع</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">حفظ تلقائي في الجهاز + تصدير JSON + رمز المزامنة</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/50 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 font-bold">
+                            <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+                            <span>جميع بياناتك محفوظة تلقائياً في ذاكرة الجهاز (LocalStorage) وتعمل بدون إنترنت.</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button onclick="exportLocalJSON()" class="py-3 px-4 bg-navy-900 dark:bg-emerald-600 hover:opacity-90 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                تحميل ملف JSON
+                            </button>
+                            <label class="py-3 px-4 bg-slate-100 dark:bg-navy-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer border border-slate-300 dark:border-slate-700 transition">
+                                <i data-lucide="upload" class="w-4 h-4"></i>
+                                استعادة من JSON
+                                <input type="file" accept=".json" onchange="importLocalJSON(event)" class="hidden">
+                            </label>
+                        </div>
+
+                        <!-- Encrypted Sync Code -->
+                        <div class="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-2.5">
+                            <label class="block text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="key-round" class="w-4 h-4 text-amber-500"></i>
+                                رمز المزامنة السريع (Base64) للنقل بالنسخ واللصق:
+                            </label>
+                            <textarea id="sync-code-area" rows="2" placeholder="اضغط 'توليد ونسخ' للحصول على رمز بياناتك أو الصق رمزاً هنا للاستعادة..." class="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-[11px] font-mono"></textarea>
+                            <div class="flex gap-2">
+                                <button onclick="generateSyncCode()" class="flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition">
+                                    توليد ونسخ الرمز
+                                </button>
+                                <button onclick="restoreFromSyncCode()" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+                                    استعادة من الرمز
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ==================== MOBILE BOTTOM NAVIGATION BAR ==================== -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white dark:bg-navy-900 border-t border-slate-200 dark:border-slate-800 z-40 px-1 py-1.5 shadow-[0_-4px_15px_rgba(0,0,0,0.06)] no-print">
+        <div class="grid grid-cols-6 gap-0.5 text-center">
+            <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-emerald-600 dark:text-emerald-400 font-bold">
+                <i data-lucide="layout-dashboard" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px]">الرئيسية</span>
+            </button>
+            <button onclick="switchTab('salary')" data-tab="salary" class="mobile-nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 dark:text-slate-400">
+                <i data-lucide="banknote" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px]">الراتب</span>
+            </button>
+            <button onclick="switchTab('advances')" data-tab="advances" class="mobile-nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 dark:text-slate-400">
+                <i data-lucide="hand-coins" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px]">السحبيات</span>
+            </button>
+            <button onclick="switchTab('deductions')" data-tab="deductions" class="mobile-nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 dark:text-slate-400">
+                <i data-lucide="user-minus" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px]">الغياب</span>
+            </button>
+            <button onclick="switchTab('payslip')" data-tab="payslip" class="mobile-nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 dark:text-slate-400">
+                <i data-lucide="file-spreadsheet" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px]">الكشف</span>
+            </button>
+            <button onclick="switchTab('backup')" data-tab="backup" class="mobile-nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 dark:text-slate-400">
+                <i data-lucide="cloud-cog" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px]">النسخ</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ==================== PWA INSTALL MODAL ==================== -->
+    <div id="install-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-navy-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+                        <i data-lucide="smartphone" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold">تثبيت "راتبي برو" كتطبيق هاتف</h3>
+                        <p class="text-[11px] text-slate-400">يعمل بملء الشاشة وبدون إنترنت (PWA & APK Ready)</p>
+                    </div>
+                </div>
+                <button onclick="closeInstallModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-navy-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Direct Android Chrome Install Button (Triggered if beforeinstallprompt fired) -->
+            <div id="pwa-direct-install-box" class="hidden bg-emerald-50 dark:bg-emerald-950/50 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 text-center space-y-2">
+                <p class="text-xs font-bold text-emerald-800 dark:text-emerald-300">متصفحك يدعم التثبيت المباشر بنقرة واحدة!</p>
+                <button onclick="triggerNativePWAInstall()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md flex items-center justify-center gap-2">
+                    <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                    تثبيت التطبيق الآن على الشاشة الرئيسية
+                </button>
+            </div>
+
+            <div class="space-y-3 text-xs leading-relaxed">
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-navy-800 border border-slate-200 dark:border-slate-700">
+                    <div class="font-extrabold text-emerald-600 dark:text-emerald-400 mb-1 flex items-center gap-1.5">
+                        <i data-lucide="chrome" class="w-4 h-4"></i>
+                        1. هواتف أندرويد (Android - Chrome):
+                    </div>
+                    <p class="text-slate-600 dark:text-slate-300">اضغط على قائمة المتصفح (<b>⋮</b>) في الأعلى، ثم اختر <b>"تثبيت التطبيق" (Install App)</b> أو <b>"الإضافة إلى الشاشة الرئيسية"</b>.</p>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-navy-800 border border-slate-200 dark:border-slate-700">
+                    <div class="font-extrabold text-blue-600 dark:text-blue-400 mb-1 flex items-center gap-1.5">
+                        <i data-lucide="compass" class="w-4 h-4"></i>
+                        2. هواتف آيفون (iOS - Safari):
+                    </div>
+                    <p class="text-slate-600 dark:text-slate-300">اضغط على زر <b>المشاركة (Share)</b> في شريط Safari السفلي، ثم مرر للأسفل واختر <b>"إضافة إلى الصفحة الرئيسية" (Add to Home Screen)</b>.</p>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-navy-800 border border-slate-200 dark:border-slate-700">
+                    <div class="font-extrabold text-amber-600 dark:text-amber-400 mb-1 flex items-center gap-1.5">
+                        <i data-lucide="package" class="w-4 h-4"></i>
+                        3. تحويل الملف إلى ملف APK مباشر:
+                    </div>
+                    <p class="text-slate-600 dark:text-slate-300">هذا الملف مهيأ بالكامل مع <b>Web App Manifest</b>؛ يمكنك رفعه على استضافة مجانية (مثل GitHub Pages أو Netlify) واستخدام موقع <b>PWABuilder.com</b> لتوليد حزمة <b>APK</b> رسمية للأندرويد في ثوانٍ.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONFIRMATION MODAL ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-navy-900 rounded-2xl max-w-sm w-full p-5 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-4">
+            <div class="flex items-center gap-2.5 text-rose-600">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                <h3 class="text-base font-extrabold text-slate-900 dark:text-white" id="confirm-title">تأكيد</h3>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed" id="confirm-msg"></p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-navy-800 text-xs font-bold">إلغاء</button>
+                <button id="confirm-action-btn" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">نعم، تنفيذ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-20 lg:bottom-5 left-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- ==================== JAVASCRIPT APPLICATION ENGINE ==================== -->
+    <script>
+        // ==========================================
+        // 1. PWA MANIFEST & ICON INJECTION
+        // ==========================================
+        let deferredInstallPrompt = null;
+
+        function setupPWAManifest() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+                <rect width="512" height="512" rx="110" fill="#0f172a"/>
+                <rect x="40" y="40" width="432" height="432" rx="85" fill="#059669" fill-opacity="0.2"/>
+                <path d="M128 176h256a32 32 0 0 1 32 32v144a32 32 0 0 1-32 32H128a32 32 0 0 1-32-32V208a32 32 0 0 1 32-32z" fill="#10b981"/>
+                <circle cx="344" cy="280" r="24" fill="#0f172a"/>
+                <path d="M144 144h208v32H144z" fill="#34d399"/>
+            </svg>`;
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+            document.getElementById('apple-touch-icon-link').href = iconUrl;
+
+            const manifest = {
+                name: "راتبي برو - Salary Manager Pro",
+                short_name: "راتبي برو",
+                description: "تطبيق إدارة الراتب والسحبيات والغياب بالتاريخ الهجري والميلادي مع مزامنة Google Drive",
+                start_url: ".",
+                display: "standalone",
+                background_color: "#0f172a",
+                theme_color: "#059669",
+                dir: "rtl",
+                lang: "ar",
+                icons: [
+                    { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+                    { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+                ]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+            document.getElementById('pwa-manifest-link').href = URL.createObjectURL(blob);
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            document.getElementById('pwa-direct-install-box').classList.remove('hidden');
+        });
+
+        window.triggerNativePWAInstall = async function() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                showToast('جاري تثبيت التطبيق على جهازك...', 'success');
+                closeInstallModal();
+            }
+            deferredInstallPrompt = null;
+        };
+
+        window.openInstallModal = function() {
+            const modal = document.getElementById('install-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+        window.closeInstallModal = function() {
+            const modal = document.getElementById('install-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        // ==========================================
+        // 2. HIJRI (UMM AL-QURA) & GREGORIAN ENGINE
+        // ==========================================
+        function formatHijriDate(dateInput, options = { day: 'numeric', month: 'long', year: 'numeric' }) {
+            try {
+                const d = dateInput ? new Date(dateInput) : new Date();
+                if (isNaN(d.getTime())) return '';
+                return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', options).format(d);
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function formatGregorianDate(dateInput, options = { day: 'numeric', month: 'long', year: 'numeric' }) {
+            try {
+                const d = dateInput ? new Date(dateInput) : new Date();
+                if (isNaN(d.getTime())) return '';
+                return new Intl.DateTimeFormat('ar-EG', options).format(d);
+            } catch (e) {
+                return dateInput;
+            }
+        }
+
+        // Format dual date respecting user priority (hijri first or gregorian first)
+        function formatDualDate(dateStr, shortMode = false) {
+            if (!dateStr) return '-';
+            const hOpts = shortMode ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'long', year: 'numeric' };
+            const hijri = formatHijriDate(dateStr, hOpts);
+            const greg = dateStr; // YYYY-MM-DD is crystal clear alongside Arabic Hijri
+
+            if (appState.settings.calendarPriority === 'hijri') {
+                return `<span class="font-bold text-emerald-700 dark:text-emerald-400">${hijri}</span> <span class="text-slate-400 text-[11px]">(${greg})</span>`;
+            } else {
+                return `<span class="font-bold text-slate-800 dark:text-slate-200">${greg}</span> <span class="text-emerald-600 dark:text-emerald-400 text-[11px]">(${hijri})</span>`;
+            }
+        }
+
+        function getPeriodDualLabel(ymKey) {
+            const [y, m] = ymKey.split('-');
+            const gMonths = {
+                '01': 'يناير', '02': 'فبراير', '03': 'مارس', '04': 'أبريل',
+                '05': 'مايو', '06': 'يونيو', '07': 'يوليو', '08': 'أغسطس',
+                '09': 'سبتمبر', '10': 'أكتوبر', '11': 'نوفمبر', '12': 'ديسمبر'
+            };
+            const gregLabel = `${gMonths[m]} ${y} م`;
+            // Use the 15th of the month to get the dominant Hijri month/year
+            const midDate = new Date(`${y}-${m}-15T12:00:00`);
+            const hijriLabel = formatHijriDate(midDate, { month: 'long', year: 'numeric' });
+
+            return appState.settings.calendarPriority === 'hijri'
+                ? `${hijriLabel} — الموافق ${gregLabel}`
+                : `${gregLabel} — الموافق ${hijriLabel}`;
+        }
+
+        function updateHeaderLiveDates() {
+            const now = new Date();
+            const hijriToday = formatHijriDate(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            const gregToday = now.toISOString().split('T')[0];
+
+            const el = document.getElementById('header-live-dates');
+            if (appState.settings.calendarPriority === 'hijri') {
+                el.innerHTML = `<span class="text-emerald-300 font-bold">${hijriToday}</span> <span>•</span> <span class="font-mono text-slate-300">${gregToday}</span>`;
+            } else {
+                el.innerHTML = `<span class="font-mono text-white font-bold">${gregToday}</span> <span>•</span> <span class="text-emerald-300">${hijriToday}</span>`;
+            }
+        }
+
+        window.updateDateInputHijriPreview = function(inputId, previewId) {
+            const val = document.getElementById(inputId).value;
+            const prevEl = document.getElementById(previewId);
+            if (!val) {
+                prevEl.textContent = '';
+                return;
+            }
+            const hijri = formatHijriDate(val, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            prevEl.innerHTML = `<i data-lucide="moon-star" class="w-3 h-3"></i> الموافق هجرياً: ${hijri}`;
+            lucide.createIcons();
+        };
+
+        // ==========================================
+        // 3. STATE MANAGEMENT & LOCAL STORAGE
+        // ==========================================
+        const STORAGE_KEY = 'ratibi_pro_v2_data';
+        const DRIVE_CLIENT_ID_KEY = 'ratibi_pro_google_client_id';
+
+        let appState = {
+            settings: {
+                employeeName: '',
+                employeeRole: '',
+                currency: 'SAR',
+                theme: 'light',
+                calendarPriority: 'hijri' // 'hijri' | 'gregorian'
+            },
+            months: {}
+        };
+
+        let currentMonthKey = '2026-12';
+        let salaryChartInstance = null;
+
+        function getMonthData(key = currentMonthKey) {
+            if (!appState.months[key]) {
+                appState.months[key] = {
+                    baseSalary: 0,
+                    workDays: 30,
+                    workHours: 8,
+                    allowances: [],
+                    advances: [],
+                    deductions: []
+                };
+            }
+            return appState.months[key];
+        }
+
+        function saveToLocal() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('LocalStorage save failed:', e);
+            }
+        }
+
+        function loadFromLocal() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        appState = {
+                            settings: { ...appState.settings, ...(parsed.settings || {}) },
+                            months: parsed.months || {}
+                        };
+                    }
+                }
+            } catch (e) {
+                console.error('LocalStorage load failed:', e);
+            }
+        }
+
+        // ==========================================
+        // 4. GOOGLE DRIVE REST API v3 & GIS OAUTH2
+        // ==========================================
+        let googleTokenClient = null;
+        let googleAccessToken = null;
+        let driveBackupFileId = null;
+        const DRIVE_BACKUP_FILENAME = 'ratibi_pro_backup.json';
+        const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+        window.saveGoogleClientId = function() {
+            const val = document.getElementById('google-client-id-input').value.trim();
+            if (!val) {
+                showToast('يرجى إدخال Google OAuth Client ID أولاً', 'error');
+                return;
+            }
+            localStorage.setItem(DRIVE_CLIENT_ID_KEY, val);
+            initGoogleGIS(val);
+            showToast('تم حفظ Client ID بنجاح. يمكنك الآن تسجيل الدخول.', 'success');
+        };
+
+        function initGoogleGIS(clientId) {
+            if (!clientId || typeof google === 'undefined' || !google.accounts) return;
+            try {
+                googleTokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: clientId,
+                    scope: DRIVE_SCOPE,
+                    callback: (tokenResponse) => {
+                        if (tokenResponse && tokenResponse.access_token) {
+                            googleAccessToken = tokenResponse.access_token;
+                            updateDriveConnectedUI(true);
+                            showToast('تم تسجيل الدخول إلى Google Drive بنجاح!', 'success');
+                        }
+                    },
+                });
+            } catch (err) {
+                console.error('GIS Init Error:', err);
+            }
+        }
+
+        window.signInWithGoogleDrive = function() {
+            const clientId = document.getElementById('google-client-id-input').value.trim() || localStorage.getItem(DRIVE_CLIENT_ID_KEY);
+            if (!clientId) {
+                showToast('الرجاء إدخال وحفظ Google OAuth Client ID أولاً', 'error');
+                return;
+            }
+            if (!googleTokenClient) {
+                initGoogleGIS(clientId);
+            }
+            if (googleTokenClient) {
+                googleTokenClient.requestAccessToken({ prompt: 'consent' });
+            } else {
+                showToast('مكتبة Google قيد التحميل، حاول بعد لحظات...', 'info');
+            }
+        };
+
+        function updateDriveConnectedUI(connected) {
+            const dot = document.getElementById('drive-dot');
+            const headerText = document.getElementById('drive-header-text');
+            const cardStatus = document.getElementById('drive-card-status');
+            const uploadBtn = document.getElementById('drive-upload-btn');
+            const restoreBtn = document.getElementById('drive-restore-btn');
+
+            if (connected) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                headerText.textContent = 'Drive متصل';
+                headerText.className = 'hidden md:inline text-emerald-300';
+                cardStatus.textContent = 'متصل بحساب Google';
+                cardStatus.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300';
+                uploadBtn.disabled = false;
+                restoreBtn.disabled = false;
+            }
+        }
+
+        async function findDriveBackupFile() {
+            const query = encodeURIComponent(`name='${DRIVE_BACKUP_FILENAME}' and trashed=false`);
+            const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)`, {
+                headers: { 'Authorization': `Bearer ${googleAccessToken}` }
+            });
+            if (!res.ok) throw new Error('Drive search failed');
+            const data = await res.json();
+            return (data.files && data.files.length > 0) ? data.files[0] : null;
+        }
+
+        window.uploadBackupToDrive = async function() {
+            if (!googleAccessToken) {
+                showToast('يرجى تسجيل الدخول عبر Google أولاً', 'error');
+                return;
+            }
+            showToast('جاري رفع النسخة الاحتياطية إلى Google Drive...', 'info');
+            try {
+                const existingFile = await findDriveBackupFile();
+                const fileContent = JSON.stringify(appState, null, 2);
+
+                const metadata = {
+                    name: DRIVE_BACKUP_FILENAME,
+                    mimeType: 'application/json'
+                };
+
+                const boundary = '-------ratibi_pro_boundary_314159';
+                const delimiter = `\r\n--${boundary}\r\n`;
+                const closeDelim = `\r\n--${boundary}--`;
+
+                const multipartBody =
+                    delimiter +
+                    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+                    JSON.stringify(metadata) +
+                    delimiter +
+                    'Content-Type: application/json\r\n\r\n' +
+                    fileContent +
+                    closeDelim;
+
+                const url = existingFile
+                    ? `https://www.googleapis.com/upload/drive/v3/files/${existingFile.id}?uploadType=multipart`
+                    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+
+                const method = existingFile ? 'PATCH' : 'POST';
+
+                const uploadRes = await fetch(url, {
+                    method,
+                    headers: {
+                        'Authorization': `Bearer ${googleAccessToken}`,
+                        'Content-Type': `multipart/related; boundary="${boundary}"`
+                    },
+                    body: multipartBody
+                });
+
+                if (!uploadRes.ok) throw new Error('Upload failed');
+                const uploadedData = await uploadRes.json();
+                driveBackupFileId = uploadedData.id;
+
+                const nowTime = new Date().toLocaleTimeString('ar-SA');
+                document.getElementById('drive-last-sync').textContent = `آخر مزامنة: ${nowTime}`;
+                document.getElementById('drive-file-id-info').textContent = `ID: ${driveBackupFileId.slice(0, 8)}...`;
+                showToast('تم حفظ النسخة في Google Drive بنجاح!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('حدث خطأ أثناء الرفع إلى Google Drive', 'error');
+            }
+        };
+
+        window.restoreBackupFromDrive = async function() {
+            if (!googleAccessToken) {
+                showToast('يرجى تسجيل الدخول عبر Google أولاً', 'error');
+                return;
+            }
+            showToast('جاري البحث عن النسخة في Google Drive...', 'info');
+            try {
+                const existingFile = await findDriveBackupFile();
+                if (!existingFile) {
+                    showToast('لم يتم العثور على ملف ratibi_pro_backup.json في حسابك', 'error');
+                    return;
+                }
+                const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${existingFile.id}?alt=media`, {
+                    headers: { 'Authorization': `Bearer ${googleAccessToken}` }
+                });
+                if (!dlRes.ok) throw new Error('Download failed');
+                const cloudData = await dlRes.json();
+
+                if (cloudData && cloudData.months && cloudData.settings) {
+                    appState = cloudData;
+                    saveToLocal();
+                    refreshAllUI();
+                    document.getElementById('drive-last-sync').textContent = `تمت الاستعادة: ${new Date().toLocaleTimeString('ar-SA')}`;
+                    showToast('تمت استعادة بياناتك من Google Drive بنجاح!', 'success');
+                } else {
+                    showToast('تنسيق الملف في Drive غير صالح', 'error');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('فشلت الاستعادة من Google Drive', 'error');
+            }
+        };
+
+        // ==========================================
+        // 5. CALCULATIONS & FORMATTING
+        // ==========================================
+        function calculateSummary(key = currentMonthKey) {
+            const data = getMonthData(key);
+            const base = parseFloat(data.baseSalary) || 0;
+            const days = parseInt(data.workDays) || 30;
+            const hours = parseFloat(data.workHours) || 8;
+
+            const dailyRate = days > 0 ? base / days : 0;
+            const hourlyRate = hours > 0 ? dailyRate / hours : 0;
+
+            let totalAllowances = 0;
+            data.allowances.forEach(item => {
+                if (item.mode === 'overtime_hours') {
+                    item.amount = (parseFloat(item.val) || 0) * hourlyRate * 1.5;
+                } else {
+                    item.amount = parseFloat(item.val) || 0;
+                }
+                totalAllowances += item.amount;
+            });
+
+            let totalAdvances = 0;
+            data.advances.forEach(item => {
+                totalAdvances += parseFloat(item.amount) || 0;
+            });
+
+            let totalDeductions = 0;
+            data.deductions.forEach(item => {
+                if (item.type === 'absence_unexcused' || item.type === 'absence_excused') {
+                    item.amount = (parseFloat(item.qty) || 0) * dailyRate * (parseFloat(item.mult) || 1);
+                } else if (item.type === 'late_hours') {
+                    item.amount = (parseFloat(item.qty) || 0) * hourlyRate;
+                } else {
+                    item.amount = parseFloat(item.qty) || 0;
+                }
+                totalDeductions += item.amount;
+            });
+
+            const gross = base + totalAllowances;
+            const totalSubtracted = totalAdvances + totalDeductions;
+            const net = gross - totalSubtracted;
+
+            return { base, days, hours, dailyRate, hourlyRate, totalAllowances, totalAdvances, totalDeductions, gross, totalSubtracted, net };
+        }
+
+        function fmtMoney(val) {
+            const cur = appState.settings.currency || 'SAR';
+            const num = Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return `${num} ${cur}`;
+        }
+
+        // ==========================================
+        // 6. UI RENDERING
+        // ==========================================
+        function refreshAllUI() {
+            const sum = calculateSummary();
+            const data = getMonthData();
+            const periodDual = getPeriodDualLabel(currentMonthKey);
+
+            // Update Header & Period Badges
+            updateHeaderLiveDates();
+            const [y, m] = currentMonthKey.split('-');
+            document.getElementById('selected-month-hijri-badge').textContent = formatHijriDate(new Date(`${y}-${m}-15T12:00:00`), { month: 'long', year: 'numeric' });
+            document.getElementById('cal-priority-label').textContent = appState.settings.calendarPriority === 'hijri' ? 'هجري أولاً' : 'ميلادي أولاً';
+
+            // Sync Inputs
+            document.getElementById('currency-selector').value = appState.settings.currency;
+            document.getElementById('input-emp-name').value = appState.settings.employeeName || '';
+            document.getElementById('input-emp-role').value = appState.settings.employeeRole || '';
+            document.getElementById('input-base-salary').value = data.baseSalary || '';
+            document.getElementById('input-work-days').value = data.workDays || 30;
+            document.getElementById('input-work-hours').value = data.workHours || 8;
+
+            document.getElementById('calc-daily-rate').textContent = fmtMoney(sum.dailyRate);
+            document.getElementById('calc-hourly-rate').textContent = fmtMoney(sum.hourlyRate);
+
+            // Dashboard Banner & KPIs
+            document.getElementById('dash-emp-name').textContent = appState.settings.employeeName ? `مرحباً، ${appState.settings.employeeName}` : 'مرحباً بك في راتبي برو';
+            document.getElementById('dash-emp-role').textContent = appState.settings.employeeRole || 'إدارة المستحقات المالية';
+            document.getElementById('dash-period-full').textContent = periodDual;
+
+            document.getElementById('kpi-base').textContent = fmtMoney(sum.base);
+            document.getElementById('kpi-daily').textContent = fmtMoney(sum.dailyRate);
+            document.getElementById('kpi-allowances').textContent = `+${fmtMoney(sum.totalAllowances)}`;
+            document.getElementById('kpi-allowances-count').textContent = data.allowances.length;
+            document.getElementById('kpi-advances').textContent = `-${fmtMoney(sum.totalAdvances)}`;
+            document.getElementById('kpi-advances-count').textContent = data.advances.length;
+            document.getElementById('kpi-deductions').textContent = `-${fmtMoney(sum.totalDeductions)}`;
+            document.getElementById('kpi-deductions-count').textContent = data.deductions.length;
+
+            document.getElementById('kpi-net').textContent = fmtMoney(sum.net);
+            document.getElementById('kpi-net-note').textContent = sum.net < 0 ? 'تنبيه: تجاوزت السحبيات والخصومات الراتب!' : 'المبلغ الصافي المستحق';
+
+            renderAllowances(data.allowances, sum.totalAllowances);
+            renderAdvances(data.advances, sum.totalAdvances);
+            renderDeductions(data.deductions, sum.totalDeductions);
+            renderRecentActivity(data);
+            renderPayslip(data, sum, periodDual);
+            renderChart(sum);
+
+            lucide.createIcons();
+        }
+
+        function renderAllowances(list, total) {
+            document.getElementById('allowances-total-badge').textContent = `الإجمالي: ${fmtMoney(total)}`;
+            const tbody = document.getElementById('allowances-table-body');
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-400 text-xs">لا توجد بدلات أو ساعات إضافية مسجلة</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map(item => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-800/60">
+                    <td class="p-3 font-bold">${esc(item.type)}</td>
+                    <td class="p-3 text-xs text-slate-500 dark:text-slate-400">
+                        ${item.mode === 'overtime_hours' ? `<span class="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-300 font-bold">${item.val} ساعة (×1.5)</span> ` : ''}
+                        ${esc(item.note || '-')}
+                    </td>
+                    <td class="p-3 font-extrabold text-emerald-600 dark:text-emerald-400">+${fmtMoney(item.amount)}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="deleteAllowance('${item.id}')" class="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderAdvances(list, total) {
+            document.getElementById('advances-total-badge').textContent = `الإجمالي: ${fmtMoney(total)}`;
+            const tbody = document.getElementById('advances-table-body');
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400 text-xs">لم يتم تسجيل أي سحبيات لهذا الشهر</td></tr>`;
+                return;
+            }
+            const sorted = [...list].sort((a, b) => new Date(b.date) - new Date(a.date));
+            tbody.innerHTML = sorted.map(item => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-800/60">
+                    <td class="p-3 text-xs">${formatDualDate(item.date, true)}</td>
+                    <td class="p-3 font-bold">${esc(item.reason)}</td>
+                    <td class="p-3 text-xs"><span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-navy-800 font-semibold">${esc(item.method)}</span></td>
+                    <td class="p-3 font-extrabold text-amber-600 dark:text-amber-400">${fmtMoney(item.amount)}</td>
+                    <td class="p-3 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="editAdvance('${item.id}')" class="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 rounded-lg"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                            <button onclick="deleteAdvance('${item.id}')" class="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderDeductions(list, total) {
+            document.getElementById('deductions-total-badge').textContent = `إجمالي الخصومات: ${fmtMoney(total)}`;
+            const tbody = document.getElementById('deductions-table-body');
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400 text-xs">سجل نظيف! لا يوجد غياب أو تأخير مسجل</td></tr>`;
+                return;
+            }
+            const labels = {
+                'absence_unexcused': 'غياب بدون عذر',
+                'absence_excused': 'غياب بعذر',
+                'late_hours': 'تأخير ساعات',
+                'penalty': 'جزاء إداري'
+            };
+            const sorted = [...list].sort((a, b) => new Date(b.date) - new Date(a.date));
+            tbody.innerHTML = sorted.map(item => {
+                const qtyText = item.type.startsWith('absence') ? `${item.qty} يوم (${item.mult}x)` : (item.type === 'late_hours' ? `${item.qty} ساعة` : 'مقطوع');
+                return `
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-800/60">
+                    <td class="p-3 text-xs">${formatDualDate(item.date, true)}</td>
+                    <td class="p-3 font-bold">${labels[item.type] || item.type}</td>
+                    <td class="p-3 text-xs"><span class="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-300 font-bold">${qtyText}</span></td>
+                    <td class="p-3 text-xs text-slate-500 dark:text-slate-400">${esc(item.reason || '-')}</td>
+                    <td class="p-3 font-extrabold text-rose-600 dark:text-rose-400">-${fmtMoney(item.amount)}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="deleteDeduction('${item.id}')" class="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function renderRecentActivity(data) {
+            const container = document.getElementById('recent-activity-list');
+            const items = [];
+            data.advances.forEach(a => items.push({ date: a.date, title: `سحبية: ${a.reason}`, amount: `-${fmtMoney(a.amount)}`, color: 'amber', icon: 'hand-coins' }));
+            data.deductions.forEach(d => items.push({ date: d.date, title: `خصم: ${d.reason || 'غياب / تأخير'}`, amount: `-${fmtMoney(d.amount)}`, color: 'rose', icon: 'user-minus' }));
+            data.allowances.forEach(al => items.push({ date: `${currentMonthKey}-01`, title: `إضافة: ${al.type}`, amount: `+${fmtMoney(al.amount)}`, color: 'emerald', icon: 'plus-circle' }));
+
+            if (!items.length) {
+                container.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">لا توجد حركات مسجلة في هذا الشهر بعد</div>`;
+                return;
+            }
+            items.sort((a, b) => new Date(b.date) - new Date(a.date));
+            container.innerHTML = items.slice(0, 6).map(i => `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-navy-800/70 border border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-${i.color}-100 dark:bg-${i.color}-950/70 text-${i.color}-600 dark:text-${i.color}-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="${i.icon}" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold">${esc(i.title)}</div>
+                            <div class="text-[11px]">${formatDualDate(i.date, true)}</div>
+                        </div>
+                    </div>
+                    <div class="text-xs font-extrabold text-${i.color}-600 dark:text-${i.color}-400">${i.amount}</div>
+                </div>
+            `).join('');
+        }
+
+        function renderPayslip(data, sum, periodDual) {
+            document.getElementById('slip-period-dual').textContent = periodDual;
+            document.getElementById('slip-emp-name').textContent = appState.settings.employeeName || 'غير محدد';
+            document.getElementById('slip-emp-role').textContent = appState.settings.employeeRole || 'موظف';
+            document.getElementById('slip-days').textContent = `${sum.days} يوم`;
+            document.getElementById('slip-hours').textContent = `${sum.hours} ساعات`;
+            document.getElementById('slip-daily').textContent = fmtMoney(sum.dailyRate);
+            document.getElementById('slip-hourly').textContent = fmtMoney(sum.hourlyRate);
+
+            const todayStr = new Date().toISOString().split('T')[0];
+            document.getElementById('slip-issue-date').innerHTML = `${formatHijriDate(todayStr)} (${todayStr})`;
+
+            let earnHTML = `<div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800"><span>الراتب الأساسي</span><span class="font-bold">${fmtMoney(sum.base)}</span></div>`;
+            data.allowances.forEach(a => {
+                earnHTML += `<div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800"><span>${esc(a.type)}</span><span class="font-bold text-emerald-600">+${fmtMoney(a.amount)}</span></div>`;
+            });
+            document.getElementById('slip-earnings-list').innerHTML = earnHTML;
+            document.getElementById('slip-total-earnings').textContent = fmtMoney(sum.gross);
+
+            let dedHTML = '';
+            data.advances.forEach(a => {
+                dedHTML += `<div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800"><span>سحبية: ${esc(a.reason)} (${formatHijriDate(a.date, { day: 'numeric', month: 'short' })})</span><span class="font-bold text-amber-600">-${fmtMoney(a.amount)}</span></div>`;
+            });
+            data.deductions.forEach(d => {
+                dedHTML += `<div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800"><span>${esc(d.reason || 'خصم غياب/تأخير')} (${formatHijriDate(d.date, { day: 'numeric', month: 'short' })})</span><span class="font-bold text-rose-600">-${fmtMoney(d.amount)}</span></div>`;
+            });
+            if (!dedHTML) dedHTML = `<div class="text-slate-400 text-center py-3">لا توجد استقطاعات أو سحبيات</div>`;
+            document.getElementById('slip-deductions-list').innerHTML = dedHTML;
+            document.getElementById('slip-total-deductions').textContent = fmtMoney(sum.totalSubtracted);
+            document.getElementById('slip-net-total').textContent = fmtMoney(sum.net);
+        }
+
+        function renderChart(sum) {
+            const ctx = document.getElementById('salaryChart');
+            if (!ctx) return;
+            const isDark = document.documentElement.classList.contains('dark');
+            const netPos = Math.max(0, sum.net);
+            const hasData = netPos > 0 || sum.totalAdvances > 0 || sum.totalDeductions > 0;
+
+            if (salaryChartInstance) salaryChartInstance.destroy();
+            salaryChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['صافي الراتب', 'السحبيات', 'الغياب والخصومات'],
+                    datasets: [{
+                        data: hasData ? [netPos, sum.totalAdvances, sum.totalDeductions] : [1, 0, 0],
+                        backgroundColor: hasData ? ['#10b981', '#f59e0b', '#f43f5e'] : ['#cbd5e1', '#f59e0b', '#f43f5e'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: isDark ? '#cbd5e1' : '#334155', font: { family: 'Tajawal', size: 11, weight: 'bold' }, usePointStyle: true }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 7. INTERACTIONS & CRUD HANDLERS
+        // ==========================================
+        window.switchTab = function(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            // Desktop sidebar active state
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold bg-emerald-600 text-white shadow-sm transition';
+                } else {
+                    btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 transition';
+                }
+            });
+
+            // Mobile bottom nav active state
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'mobile-nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-emerald-600 dark:text-emerald-400 font-bold';
+                } else {
+                    btn.className = 'mobile-nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 dark:text-slate-400';
+                }
+            });
+        };
+
+        window.toggleCalendarPriority = function() {
+            appState.settings.calendarPriority = appState.settings.calendarPriority === 'hijri' ? 'gregorian' : 'hijri';
+            saveToLocal();
+            refreshAllUI();
+            updateDateInputHijriPreview('advance-date', 'advance-hijri-preview');
+            updateDateInputHijriPreview('deduction-date', 'deduction-hijri-preview');
+            showToast(`تم تفعيل عرض التاريخ ${appState.settings.calendarPriority === 'hijri' ? 'الهجري أولاً' : 'الميلادي أولاً'}`, 'info');
+        };
+
+        window.deleteAllowance = function(id) {
+            const d = getMonthData();
+            d.allowances = d.allowances.filter(x => x.id !== id);
+            saveToLocal();
+            refreshAllUI();
+            showToast('تم حذف البند', 'info');
+        };
+
+        window.editAdvance = function(id) {
+            const d = getMonthData();
+            const item = d.advances.find(x => x.id === id);
+            if (!item) return;
+            document.getElementById('advance-edit-id').value = item.id;
+            document.getElementById('advance-amount').value = item.amount;
+            document.getElementById('advance-date').value = item.date;
+            document.getElementById('advance-method').value = item.method;
+            document.getElementById('advance-reason').value = item.reason;
+            updateDateInputHijriPreview('advance-date', 'advance-hijri-preview');
+            document.getElementById('advance-form-title').textContent = 'تعديل السحبية';
+            document.getElementById('advance-submit-btn').innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> حفظ التعديل';
+            document.getElementById('cancel-edit-advance').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.resetAdvanceForm = function() {
+            document.getElementById('advance-edit-id').value = '';
+            document.getElementById('advance-amount').value = '';
+            document.getElementById('advance-reason').value = '';
+            document.getElementById('advance-form-title').textContent = 'تسجيل سحبية / سلفة';
+            document.getElementById('advance-submit-btn').innerHTML = '<i data-lucide="plus-circle" class="w-4 h-4"></i> حفظ السحبية';
+            document.getElementById('cancel-edit-advance').classList.add('hidden');
+            lucide.createIcons();
+        };
+
+        window.deleteAdvance = function(id) {
+            const d = getMonthData();
+            d.advances = d.advances.filter(x => x.id !== id);
+            saveToLocal();
+            refreshAllUI();
+            showToast('تم حذف السحبية', 'info');
+        };
+
+        window.updateDeductionUI = function() {
+            const type = document.getElementById('deduction-type').value;
+            const multBox = document.getElementById('deduction-mult-box');
+            const label = document.getElementById('deduction-qty-label');
+            if (type.startsWith('absence')) {
+                multBox.classList.remove('hidden');
+                label.textContent = 'عدد أيام الغياب';
+            } else if (type === 'late_hours') {
+                multBox.classList.add('hidden');
+                label.textContent = 'عدد ساعات التأخير';
+            } else {
+                multBox.classList.add('hidden');
+                label.textContent = 'قيمة الجزاء الثابت';
+            }
+            previewDeductionCalc();
+        };
+
+        window.previewDeductionCalc = function() {
+            const sum = calculateSummary();
+            const type = document.getElementById('deduction-type').value;
+            const mult = parseFloat(document.getElementById('deduction-mult').value) || 1;
+            const qty = parseFloat(document.getElementById('deduction-qty').value) || 0;
+            let val = 0;
+            if (type.startsWith('absence')) val = qty * sum.dailyRate * mult;
+            else if (type === 'late_hours') val = qty * sum.hourlyRate;
+            else val = qty;
+            document.getElementById('deduction-calc-preview').textContent = fmtMoney(val);
+        };
+
+        window.deleteDeduction = function(id) {
+            const d = getMonthData();
+            d.deductions = d.deductions.filter(x => x.id !== id);
+            saveToLocal();
+            refreshAllUI();
+            showToast('تم حذف سجل الخصم', 'info');
+        };
+
+        // ==========================================
+        // 8. EXPORT, SHARE, DEMO & BACKUP HELPERS
+        // ==========================================
+        window.exportLocalJSON = function() {
+            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ratibi_pro_backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تحميل النسخة الاحتياطية (JSON)', 'success');
+        };
+
+        window.importLocalJSON = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (parsed && parsed.months && parsed.settings) {
+                        appState = parsed;
+                        saveToLocal();
+                        refreshAllUI();
+                        showToast('تمت استعادة البيانات من الملف بنجاح!', 'success');
+                    } else {
+                        showToast('ملف غير صالح', 'error');
+                    }
+                } catch (err) {
+                    showToast('خطأ في قراءة الملف', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        };
+
+        window.generateSyncCode = function() {
+            try {
+                const code = btoa(unescape(encodeURIComponent(JSON.stringify(appState))));
+                const area = document.getElementById('sync-code-area');
+                area.value = code;
+                area.select();
+                document.execCommand('copy');
+                showToast('تم توليد رمز المزامنة ونسخه!', 'success');
+            } catch (e) {
+                showToast('تعذر توليد الرمز', 'error');
+            }
+        };
+
+        window.restoreFromSyncCode = function() {
+            const code = document.getElementById('sync-code-area').value.trim();
+            if (!code) return showToast('الصق رمز المزامنة أولاً', 'error');
+            try {
+                const parsed = JSON.parse(decodeURIComponent(escape(atob(code))));
+                if (parsed && parsed.months) {
+                    appState = parsed;
+                    saveToLocal();
+                    refreshAllUI();
+                    showToast('تمت استعادة البيانات من الرمز بنجاح!', 'success');
+                }
+            } catch (e) {
+                showToast('رمز المزامنة غير صحيح', 'error');
+            }
+        };
+
+        window.exportPayslipCSV = function() {
+            const sum = calculateSummary();
+            const rows = [
+                ['كشف راتب', getPeriodDualLabel(currentMonthKey)],
+                ['الموظف', appState.settings.employeeName || 'غير محدد'],
+                ['الراتب الأساسي', sum.base.toFixed(2)],
+                ['البدلات والإضافي', sum.totalAllowances.toFixed(2)],
+                ['السحبيات', (-sum.totalAdvances).toFixed(2)],
+                ['الغياب والخصومات', (-sum.totalDeductions).toFixed(2)],
+                ['صافي الراتب المستحق', sum.net.toFixed(2)]
+            ];
+            const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Payslip_${currentMonthKey}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تصدير كشف الراتب CSV', 'success');
+        };
+
+        window.shareWhatsAppSummary = function() {
+            const sum = calculateSummary();
+            const text = `📄 *كشف راتب — ${getPeriodDualLabel(currentMonthKey)}*\n` +
+                         `👤 الموظف: ${appState.settings.employeeName || 'غير محدد'}\n` +
+                         `💵 الأساسي: ${fmtMoney(sum.base)}\n` +
+                         `➕ البدلات والإضافي: ${fmtMoney(sum.totalAllowances)}\n` +
+                         `➖ السحبيات: ${fmtMoney(sum.totalAdvances)}\n` +
+                         `➖ الغياب والخصومات: ${fmtMoney(sum.totalDeductions)}\n` +
+                         `✅ *صافي الراتب المتبقي: ${fmtMoney(sum.net)}*`;
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('تم نسخ ملخص الراتب للمشاركة عبر واتساب!', 'success');
+        };
+
+        window.loadDemoData = function() {
+            appState.settings.employeeName = 'سلمان بن عبدالعزيز الحربي';
+            appState.settings.employeeRole = 'مشرف عمليات ومشاريع';
+            appState.months[currentMonthKey] = {
+                baseSalary: 9000,
+                workDays: 30,
+                workHours: 8,
+                allowances: [
+                    { id: 'a1', type: 'بدل سكن', mode: 'fixed', val: 1500, amount: 1500, note: 'بدل شهري' },
+                    { id: 'a2', type: 'عمل إضافي (Overtime)', mode: 'overtime_hours', val: 8, amount: 450, note: 'ساعات إضافية معتمدة' }
+                ],
+                advances: [
+                    { id: 's1', amount: 1200, date: `${currentMonthKey}-10`, method: 'تحويل بنكي', reason: 'سلفة منتصف الشهر' },
+                    { id: 's2', amount: 450, date: `${currentMonthKey}-18`, method: 'نقدي (كاش)', reason: 'مصاريف شخصية' }
+                ],
+                deductions: [
+                    { id: 'd1', type: 'absence_unexcused', mult: 1, qty: 1, amount: 300, date: `${currentMonthKey}-05`, reason: 'غياب يوم بدون عذر' },
+                    { id: 'd2', type: 'late_hours', mult: 1, qty: 2, amount: 75, date: `${currentMonthKey}-14`, reason: 'تأخير صباحي' }
+                ]
+            };
+            saveToLocal();
+            refreshAllUI();
+            showToast('تمت تعبئة البيانات التجريبية!', 'success');
+        };
+
+        window.openClearConfirmModal = function() {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = 'تصفير بيانات الشهر';
+            document.getElementById('confirm-msg').textContent = `هل أنت متأكد من حذف جميع سجلات هذا الشهر (${getPeriodDualLabel(currentMonthKey)})؟`;
+            document.getElementById('confirm-action-btn').onclick = () => {
+                delete appState.months[currentMonthKey];
+                saveToLocal();
+                refreshAllUI();
+                closeConfirmModal();
+                showToast('تم تصفير بيانات الشهر بنجاح', 'info');
+            };
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeConfirmModal = function() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        // ==========================================
+        // 9. INITIALIZATION & FORM BINDINGS
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            setupPWAManifest();
+            loadFromLocal();
+
+            // Set today's dates
+            const now = new Date();
+            const todayStr = now.toISOString().split('T')[0];
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const y = String(now.getFullYear());
+
+            const yearSel = document.getElementById('year-selector');
+            if ([...yearSel.options].some(o => o.value === y)) yearSel.value = y;
+            document.getElementById('month-selector').value = m;
+            currentMonthKey = `${yearSel.value}-${m}`;
+
+            document.getElementById('advance-date').value = todayStr;
+            document.getElementById('deduction-date').value = todayStr;
+            updateDateInputHijriPreview('advance-date', 'advance-hijri-preview');
+            updateDateInputHijriPreview('deduction-date', 'deduction-hijri-preview');
+
+            // Apply saved theme
+            if (appState.settings.theme === 'dark') document.documentElement.classList.add('dark');
+
+            // Load saved Google Client ID
+            const savedClientId = localStorage.getItem(DRIVE_CLIENT_ID_KEY);
+            if (savedClientId) {
+                document.getElementById('google-client-id-input').value = savedClientId;
+                setTimeout(() => initGoogleGIS(savedClientId), 800);
+            }
+
+            // Theme toggle listener
+            document.getElementById('theme-toggle').addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                appState.settings.theme = isDark ? 'dark' : 'light';
+                saveToLocal();
+                renderChart(calculateSummary());
+            });
+
+            // Period & Currency listeners
+            document.getElementById('month-selector').addEventListener('change', onPeriodChange);
+            document.getElementById('year-selector').addEventListener('change', onPeriodChange);
+            document.getElementById('currency-selector').addEventListener('change', (e) => {
+                appState.settings.currency = e.target.value;
+                saveToLocal();
+                refreshAllUI();
+            });
+
+            // Salary form
+            document.getElementById('salary-settings-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const d = getMonthData();
+                appState.settings.employeeName = document.getElementById('input-emp-name').value.trim();
+                appState.settings.employeeRole = document.getElementById('input-emp-role').value.trim();
+                d.baseSalary = parseFloat(document.getElementById('input-base-salary').value) || 0;
+                d.workDays = parseInt(document.getElementById('input-work-days').value) || 30;
+                d.workHours = parseFloat(document.getElementById('input-work-hours').value) || 8;
+                saveToLocal();
+                refreshAllUI();
+                showToast('تم حفظ إعدادات الراتب بنجاح', 'success');
+            });
+
+            // Allowance mode label switch
+            document.getElementById('allowance-mode').addEventListener('change', (e) => {
+                document.getElementById('allowance-val-label').textContent = e.target.value === 'overtime_hours' ? 'عدد الساعات' : 'المبلغ';
+            });
+
+            // Allowance submit
+            document.getElementById('allowance-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const d = getMonthData();
+                const type = document.getElementById('allowance-type').value;
+                const mode = document.getElementById('allowance-mode').value;
+                const val = parseFloat(document.getElementById('allowance-val').value) || 0;
+                const note = document.getElementById('allowance-note').value.trim();
+                if (val <= 0) return;
+                d.allowances.push({ id: 'alw_' + Date.now(), type, mode, val, amount: val, note });
+                document.getElementById('allowance-val').value = '';
+                document.getElementById('allowance-note').value = '';
+                saveToLocal();
+                refreshAllUI();
+                showToast('تمت إضافة البند', 'success');
+            });
+
+            // Advance submit
+            document.getElementById('advance-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const d = getMonthData();
+                const editId = document.getElementById('advance-edit-id').value;
+                const amount = parseFloat(document.getElementById('advance-amount').value) || 0;
+                const date = document.getElementById('advance-date').value;
+                const method = document.getElementById('advance-method').value;
+                const reason = document.getElementById('advance-reason').value.trim();
+                if (amount <= 0) return;
+
+                if (editId) {
+                    const idx = d.advances.findIndex(x => x.id === editId);
+                    if (idx !== -1) d.advances[idx] = { id: editId, amount, date, method, reason };
+                    resetAdvanceForm();
+                    showToast('تم تحديث السحبية', 'success');
+                } else {
+                    d.advances.push({ id: 'adv_' + Date.now(), amount, date, method, reason });
+                    document.getElementById('advance-amount').value = '';
+                    document.getElementById('advance-reason').value = '';
+                    showToast('تم تسجيل السحبية', 'success');
+                }
+                saveToLocal();
+                refreshAllUI();
+            });
+
+            // Deduction submit
+            document.getElementById('deduction-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const d = getMonthData();
+                const type = document.getElementById('deduction-type').value;
+                const mult = parseFloat(document.getElementById('deduction-mult').value) || 1;
+                const qty = parseFloat(document.getElementById('deduction-qty').value) || 0;
+                const date = document.getElementById('deduction-date').value;
+                const reason = document.getElementById('deduction-reason').value.trim();
+                if (qty <= 0) return;
+
+                d.deductions.push({ id: 'ded_' + Date.now(), type, mult, qty, amount: 0, date, reason });
+                document.getElementById('deduction-qty').value = '';
+                document.getElementById('deduction-reason').value = '';
+                document.getElementById('deduction-calc-preview').textContent = '0.00';
+                saveToLocal();
+                refreshAllUI();
+                showToast('تم تسجيل الخصم', 'success');
+            });
+
+            refreshAllUI();
+        });
+
+        function onPeriodChange() {
+            const m = document.getElementById('month-selector').value;
+            const y = document.getElementById('year-selector').value;
+            currentMonthKey = `${y}-${m}`;
+            const defDate = `${y}-${m}-01`;
+            document.getElementById('advance-date').value = defDate;
+            document.getElementById('deduction-date').value = defDate;
+            updateDateInputHijriPreview('advance-date', 'advance-hijri-preview');
+            updateDateInputHijriPreview('deduction-date', 'deduction-hijri-preview');
+            refreshAllUI();
+        }
+
+        function esc(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const bg = type === 'success' ? 'bg-emerald-600' : (type === 'error' ? 'bg-rose-600' : 'bg-navy-900 border border-slate-700');
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl text-white text-xs font-bold shadow-xl ${bg} animate-slide-up`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+        }
+    </script>
+</body>
+</html>
