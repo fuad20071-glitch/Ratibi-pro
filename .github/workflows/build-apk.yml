@@ -38,7 +38,7 @@ jobs:
         run: |
           mkdir -p android-build
           cd android-build
-          bubblewrap init --manifest="https://fuad20071-glitch.github.io/Ratibi-pro/manifest.json" --yes
+          printf "n\ny\n" | bubblewrap init --manifest="https://fuad20071-glitch.github.io/Ratibi-pro/manifest.json"
           bubblewrap build
 
       - name: Upload APK Artifact
