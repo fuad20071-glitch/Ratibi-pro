@@ -35,7 +35,7 @@ jobs:
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
 
-      - name: Initialize & Build TWA APK
+      - name: Build Android APK from Two Files
         run: |
           JDK_DIR="${JAVA_HOME:-${{ steps.setup_java.outputs.path }}}"
           SDK_DIR="/usr/local/lib/android/sdk"
@@ -50,12 +50,56 @@ jobs:
           cp "$HOME/.bubblewrap/config.json" "$HOME/.config/bubblewrap/config.json"
 
           cd android-build
-          printf "n\n%s\nn\n%s\n" "$JDK_DIR" "$SDK_DIR" | bubblewrap init --manifest="https://fuad20071-glitch.github.io/Ratibi-pro/manifest.json" || true
+          cat <<EOF > twa-manifest.json
+          {
+            "packageId": "com.fuad20071.ratibipro",
+            "host": "fuad20071-glitch.github.io",
+            "name": "راتبي برو",
+            "launcherName": "راتبي برو",
+            "display": "standalone",
+            "themeColor": "#059669",
+            "themeColorDark": "#059669",
+            "navigationColor": "#0f172a",
+            "navigationColorDark": "#0f172a",
+            "backgroundColor": "#0f172a",
+            "enableNotifications": false,
+            "startUrl": "/Ratibi-pro/",
+            "iconUrl": "",
+            "maskableIconUrl": "",
+            "splashScreenFadeOutDuration": 300,
+            "signingKey": {
+              "path": "./android.keystore",
+              "alias": "android"
+            },
+            "appVersionName": "1.0.0",
+            "appVersionCode": 1,
+            "shortcuts": [],
+            "generatorApp": "bubblewrap-cli",
+            "webManifestUrl": "",
+            "fallbackType": "customtabs",
+            "features": {},
+            "alphaDependencies": {
+              "enabled": false
+            },
+            "enableSiteSettingsShortcut": true,
+            "isChromeOSOnly": false,
+            "isMetaQuest": false,
+            "fullScopeUrl": "https://fuad20071-glitch.github.io/Ratibi-pro/",
+            "minSdkVersion": 21,
+            "orientation": "default",
+            "fingerprints": [],
+            "additionalTrustedOrigins": [],
+            "retainedBundles": [],
+            "protocolHandlers": [],
+            "fileHandlers": [],
+            "launchHandlerClientMode": "",
+            "displayOverride": [],
+            "appVersion": "1.0.0"
+          }
+          EOF
 
-          if [ ! -f twa-manifest.json ]; then
-            bubblewrap init --manifest="https://fuad20071-glitch.github.io/Ratibi-pro/manifest.json" --yes
-          fi
-
+          keytool -genkeypair -v -keystore ./android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 -storepass ratibi123 -keypass ratibi123 -dname "CN=Ratibi Pro, OU=App, O=Ratibi, L=City, S=State, C=SA"
+          bubblewrap update --appVersionName="1.0.0" --appVersionCode=1 --skipPwaValidation
           bubblewrap build --jdkPath="$JDK_DIR" --androidSdkPath="$SDK_DIR"
 
       - name: Upload APK Artifact
