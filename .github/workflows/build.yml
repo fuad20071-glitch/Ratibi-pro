@@ -24,22 +24,58 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Extract RatibiPro-v2.zip
+      - name: Verify zip and extract cleanly
         run: |
-          unzip -o RatibiPro-v2.zip
+          test -f RatibiPro-v2.zip || (echo "Missing RatibiPro-v2.zip in repo root" && exit 1)
+          rm -rf _extract RatibiPro_build
+          mkdir -p _extract
+          unzip -q -o RatibiPro-v2.zip -d _extract
+
+          if [ -f "_extract/RatibiPro/app/build.gradle.kts" ]; then
+            mv _extract/RatibiPro RatibiPro_build
+          elif [ -f "_extract/app/build.gradle.kts" ]; then
+            mv _extract RatibiPro_build
+          else
+            echo "Could not locate Android app module inside RatibiPro-v2.zip"
+            find _extract -maxdepth 4
+            exit 1
+          fi
 
       - name: Configure SDK & licenses
         run: |
-          echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > RatibiPro/local.properties
-          yes | "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "sdk.dir=${SDK_DIR}" > RatibiPro_build/local.properties
+          if [ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Ensure debug.keystore exists
+        run: |
+          KEYSTORE="RatibiPro_build/app/debug.keystore"
+          if [ ! -f "$KEYSTORE" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -storepass android \
+              -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Build Debug APK
-        working-directory: RatibiPro
+        working-directory: RatibiPro_build
         run: |
-          gradle assembleDebug --no-daemon
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK output
+        run: |
+          ls -la RatibiPro_build/app/build/outputs/apk/debug/
+          test -n "$(find RatibiPro_build/app/build/outputs/apk/debug -name '*.apk' -print -quit)"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: RatibiPro-APK
-          path: RatibiPro/app/build/outputs/apk/debug/*.apk
+          path: RatibiPro_build/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
