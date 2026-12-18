@@ -1,0 +1,28 @@
+name: Build Ratibi Pro
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-web-artifact:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unpack ratibi-pro.zip
+        run: |
+          mkdir -p dist
+          unzip -o ratibi-pro.zip -d dist
+
+      - name: Verify required files
+        run: |
+          ls -la dist
+          test -f dist/index.html
+          test -f dist/manifest.json
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ratibi-pro-build
+          path: dist/
